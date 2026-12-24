@@ -2,8 +2,6 @@
 -- Requires Supabase's standard auth and storage schemas.
 begin;
 
-create extension if not exists pgcrypto with schema extensions;
-
 do $$ begin
   create type public.profile_visibility as enum ('public', 'private');
 exception when duplicate_object then null; end $$;
@@ -39,9 +37,6 @@ create table if not exists public.posts (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint posts_body_length check (char_length(body) <= 5000),
-  constraint posts_body_or_media check (char_length(trim(body)) > 0 or exists (
-    select 1 from public.post_media pm where pm.post_id = id
-  ))
 );
 create unique index if not exists posts_author_request_key_uq on public.posts(author_id, request_key);
 create index if not exists posts_feed_created_idx on public.posts(created_at desc, id desc);
@@ -179,9 +174,15 @@ using (id = (select auth.uid())) with check (id = (select auth.uid()));
 create policy posts_read_visible on public.posts for select to authenticated
 using (
   author_id = (select auth.uid())
-  or visibility = 'public'
   or (
-    visibility = 'followers' and exists (
+    visibility = 'public'
+    and exists (
+      select 1 from public.profiles pr
+      where pr.id = posts.author_id and pr.visibility = 'public'
+    )
+  )
+  or (
+    visibility in ('public', 'followers') and exists (
       select 1 from public.follows f
       where f.follower_id = (select auth.uid())
         and f.followed_id = posts.author_id and f.status = 'accepted'

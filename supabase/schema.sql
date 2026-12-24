@@ -80,7 +80,7 @@ create index if not exists comments_author_created_idx on public.comments(author
 create table if not exists public.follows (
   follower_id uuid not null references public.profiles(id) on delete cascade,
   followed_id uuid not null references public.profiles(id) on delete cascade,
-  status public.follow_status not null default 'accepted',
+  status public.follow_status not null default 'pending',
   created_at timestamptz not null default now(),
   primary key (follower_id, followed_id),
   constraint follows_no_self check (follower_id <> followed_id)
